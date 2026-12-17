@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Welcome to Python World</title>
+
+  <!-- Google Fonts: Inter (UI) & JetBrains Mono (Code) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <style>
+    /* =========================================================================
+       CUSTOMIZATION VARIABLES — Change page count, flip speed & auto-enter here
+       ========================================================================= */
+    :root {
+      --bg-navy: #0B1220;
+      --bg-indigo: #1B1642;
+      --py-blue: #3776AB;
+      --py-yellow: #FFD43B;
+      --text-white: #F8FAFC;
+      --text-muted: #94A3B8;
+
+      /* Core Timing & Book Settings (read dynamically by JavaScript) */
+      --page-count: 12;
+      --flip-duration: 220ms;
+      --auto-enter-delay: 6100ms;
+
+      /* Responsive Single-Page Book Dimensions (2x width when opened) */
+      --page-w: clamp(148px, 42vw, 340px);
+      --page-h: clamp(236px, 54vh, 440px);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100%;
+      width: 100%;
+      font-family: "Inter", system-ui, -apple-system, sans-serif;
+      color: var(--text-white);
+      background: var(--bg-navy);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    body.intro-active {
+      overflow: hidden;
+      height: 100vh;
+    }
+
+    /* =========================================================================
+       AMBIENT BACKGROUND (Animated Navy-Indigo Gradient + Starfield + Symbols)
+       ========================================================================= */
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background:
+        radial-gradient(circle at 22% 20%, rgba(55, 118, 171, 0.24), transparent 52%),
+        radial-gradient(circle at 80% 78%, rgba(99, 102, 241, 0.22), transparent 54%),
+        linear-gradient(135deg, var(--bg-navy) 0%, #101A36 48%, var(--bg-indigo) 100%);
+      background-size: 160% 160%;
+      animation: bgShift 16s ease-in-out infinite alternate;
+      pointer-events: none;
+    }
+
+    @keyframes bgShift {
+      0%   { background-position: 0% 45%; }
+      100% { background-position: 100% 55%; }
+    }
+
+    .ambient-particles {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .star {
+      position: absolute;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.6);
+      animation: twinkle 4.2s ease-in-out infinite;
+    }
+
+    @keyframes twinkle {
+      0%, 100% { opacity: 0.22; transform: scale(0.85); }
+      50%      { opacity: 0.8; transform: scale(1.25); }
+    }
+
+    .float-symbol {
+      position: absolute;
+      bottom: -48px;
+      font-family: "JetBrains Mono", monospace;
+      font-weight: 700;
+      font-size: clamp(0.85rem, 1.4vw, 1.2rem);
+      color: rgba(148, 163, 184, 0.16);
+      user-select: none;
+      animation: driftUp linear infinite;
+    }
+
+    @keyframes driftUp {
+      0%   { transform: translateY(0) translateX(0); opacity: 0; }
+      15%  { opacity: 0.25; }
+      85%  { opacity: 0.18; }
+      100% { transform: translateY(-112vh) translateX(16px); opacity: 0; }
+    }
+
+    /* =========================================================================
+       INTRO STAGE (Zero Buttons — Plays Once & Automatically Transitions Inside)
+       ========================================================================= */
+    .intro-stage {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      perspective: 1800px;
+      pointer-events: none;
+    }
+
+    .intro-stage.is-hidden {
+      display: none;
+    }
+
+    /* Quick Light Flare on Automatic Entry */
+    .light-flare {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(
+        circle at 50% 50%,
+        rgba(255, 212, 59, 0.45) 0%,
+        rgba(55, 118, 171, 0.36) 28%,
+        rgba(11, 18, 32, 0) 68%
+      );
+      transform: scale(0.4);
+    }
+
+    .light-flare.is-flaring {
+      animation: entryFlare 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes entryFlare {
+      0%   { opacity: 0; transform: scale(0.4); }
+      38%  { opacity: 0.95; transform: scale(1.15); }
+      100% { opacity: 0; transform: scale(2.6); }
+    }
+
+    /* =========================================================================
+       3D LEFT-SPINE BOOK (Hinges on Left Center, Rotates on Y Axis Only)
+       ========================================================================= */
+    .book {
+      position: relative;
+      width: var(--page-w);
+      height: var(--page-h);
+      transform-style: preserve-3d;
+      /* Closed book starts centered with subtle 3D tilt */
+      transform: translateX(0) rotateY(-14deg) rotateX(6deg);
+      transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform, opacity;
+    }
+
+    /* As cover opens right-to-left, shift spine to horizontal center */
+    .book.is-open {
+      transform: translateX(calc(var(--page-w) * 0.5)) rotateY(0deg) rotateX(4deg);
+    }
+
+    /* Zoom toward viewer and fade out on automatic entry */
+    .book.is-entering {
+      animation: bookZoomEnter 0.68s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    }
+
+    @keyframes bookZoomEnter {
+      0% {
+        transform: translateX(calc(var(--page-w) * 0.5)) scale(1) rotateY(0deg) rotateX(4deg);
+        opacity: 1;
+      }
+      100% {
+        transform: translateX(calc(var(--page-w) * 0.5)) scale(1.72) rotateY(0deg) rotateX(0deg);
+        opacity: 0;
+      }
+    }
+
+    /* Soft shadow beneath the book */
+    .book-shadow {
+      position: absolute;
+      inset: 14px -16px -22px -12px;
+      border-radius: 14px;
+      background: rgba(0, 0, 0, 0.62);
+      filter: blur(26px);
+      transform: translateZ(-28px);
+      transition: inset 0.75s ease;
+    }
+
+    .book.is-open .book-shadow {
+      inset: 16px -14px -24px calc(var(--page-w) * -1 - 14px);
+    }
+
+    /* Left Spine Edge */
+    .book-spine {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: -10px;
+      width: 20px;
+      border-radius: 6px;
+      background: linear-gradient(90deg, #16233d, #2b4570 50%, #111b31);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      transform: rotateY(-90deg) translateZ(0px);
+      box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.55);
+    }
+
+    /* Subtle Page-Stack Block Thickness along Right Edge */
+    .page-stack-edge {
+      position: absolute;
+      top: 4px;
+      bottom: 4px;
+      right: -1px;
+      width: 12px;
+      border-radius: 0 4px 4px 0;
+      background: repeating-linear-gradient(
+        to right,
+        #1e293b 0px,
+        #1e293b 1.5px,
+        #334155 1.5px,
+        #334155 3px
+      );
+      transform: rotateY(90deg) translateZ(6px);
+      transform-origin: right center;
+    }
+
+    /* Final Right-Hand Base Page (Uncovered After Last Page Flips) */
+    .final-right-page {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      border-radius: 4px 16px 16px 4px;
+      background: linear-gradient(155deg, rgba(20, 31, 58, 0.94), rgba(11, 18, 32, 0.98));
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow:
+        inset 18px 0 32px rgba(0, 0, 0, 0.42),
+        0 20px 55px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: clamp(14px, 3vw, 28px);
+      text-align: center;
+      transform: translateZ(-2px);
+    }
+
+    /* Typewriter Heading */
+    .title-wrap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      min-height: clamp(2.4rem, 6vw, 4.4rem);
+    }
+
+    .hero-title {
+      font-weight: 800;
+      font-size: clamp(1.05rem, 2.7vw, 2rem);
+      line-height: 1.18;
+      letter-spacing: -0.02em;
+      background: linear-gradient(90deg, var(--py-blue) 0%, #60A5FA 46%, var(--py-yellow) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .cursor {
+      display: inline-block;
+      width: 2.5px;
+      height: clamp(1.05rem, 2.5vw, 1.85rem);
+      margin-left: 3px;
+      border-radius: 2px;
+      background: var(--py-yellow);
+      opacity: 0;
+      vertical-align: middle;
+    }
+
+    .intro-stage.is-revealed .cursor {
+      animation: blinkCursor 0.8s steps(1) infinite;
+    }
+
+    @keyframes blinkCursor {
+      0%, 49%   { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+
+    /* Subtitle: "Made by IT Ops" */
+    .intro-subtitle {
+      margin-top: clamp(8px, 1.8vh, 14px);
+      font-size: clamp(0.68rem, 1.3vw, 0.9rem);
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #E2E8F0;
+      text-shadow: 0 0 18px rgba(55, 118, 171, 0.72);
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity 0.6s ease 0.45s, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.45s;
+    }
+
+    .intro-stage.is-revealed .intro-subtitle {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Thin Unlabeled Loading Progress Line */
+    .loading-track {
+      width: clamp(80px, 54%, 180px);
+      height: 2px;
+      margin-top: clamp(14px, 2.6vh, 22px);
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.2);
+      overflow: hidden;
+      opacity: 0;
+      transition: opacity 0.35s ease 0.6s;
+    }
+
+    .intro-stage.is-revealed .loading-track {
+      opacity: 1;
+    }
+
+    .loading-fill {
+      width: 100%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--py-blue), var(--py-yellow));
+      transform-origin: left center;
+      transform: scaleX(0);
+    }
+
+    /* Individual Flipping Leaves (Cover + Pages)
+       CRITICAL: Hinged on left edge, rotates horizontally on Y axis only (0 -> -180deg) */
+    .leaf {
+      position: absolute;
+      inset: 0;
+      transform-style: preserve-3d;
+      transform-origin: left center;
+      border-radius: 4px 16px 16px 4px;
+      will-change: transform, opacity;
+      transform: rotateY(0deg) translateZ(var(--z-depth, 2px));
+    }
+
+    .leaf.is-flipping {
+      animation-name: flipRightToLeft;
+      animation-timing-function: cubic-bezier(0.38, 0.05, 0.22, 1);
+      animation-fill-mode: forwards;
+    }
+
+    @keyframes flipRightToLeft {
+      0% {
+        transform: rotateY(0deg) translateZ(var(--z-depth, 2px));
+      }
+      50% {
+        transform: rotateY(-92deg) translateZ(calc(var(--z-depth, 2px) + 4px));
+      }
+      100% {
+        transform: rotateY(-180deg) translateZ(var(--z-depth, 2px));
+      }
+    }
+
+    .leaf-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 4px 16px 16px 4px;
+      overflow: hidden;
+    }
+
+    /* Front Face (visible before turning past -90deg) */
+    .leaf-front {
+      background: linear-gradient(155deg, rgba(24, 37, 66, 0.98), rgba(13, 21, 39, 0.99));
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      box-shadow: inset 14px 0 26px rgba(0, 0, 0, 0.35);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: clamp(14px, 3vw, 24px);
+      text-align: center;
+    }
+
+    /* Front Cover Styling with Python Snake-Inspired SVG Logo */
+    .leaf-cover .leaf-front {
+      background: linear-gradient(145deg, #13203d 0%, #0b1326 65%, #191645 100%);
+      border: 1px solid rgba(255, 212, 59, 0.26);
+      box-shadow:
+        inset 16px 0 28px rgba(0, 0, 0, 0.55),
+        inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+
+    .cover-logo {
+      width: clamp(58px, 12vw, 96px);
+      height: clamp(58px, 12vw, 96px);
+      filter: drop-shadow(0 0 18px rgba(55, 118, 171, 0.5));
+    }
+
+    .cover-label {
+      margin-top: 14px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: clamp(0.68rem, 1.3vw, 0.85rem);
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--py-yellow);
+    }
+
+    /* Shading Layer Darkening During Turn */
+    .leaf-shade {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, rgba(0, 0, 0, 0.65), rgba(0, 0, 0, 0.12));
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .leaf.is-flipping .leaf-shade {
+      animation: pageShadeDarken var(--leaf-dur, 220ms) ease-in-out forwards;
+      animation-delay: inherit;
+    }
+
+    @keyframes pageShadeDarken {
+      0%   { opacity: 0; }
+      52%  { opacity: 0.82; }
+      100% { opacity: 0.18; }
+    }
+
+    /* Back Face (visible on the left spread after flipping -180deg) */
+    .leaf-back {
+      transform: rotateY(180deg);
+      border-radius: 16px 4px 4px 16px;
+      background: linear-gradient(215deg, rgba(16, 25, 46, 0.98), rgba(10, 16, 30, 0.99));
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: inset -18px 0 32px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: clamp(14px, 3vw, 24px);
+      text-align: center;
+    }
+
+    .leaf-back-watermark {
+      width: clamp(44px, 8vw, 68px);
+      height: clamp(44px, 8vw, 68px);
+      opacity: 0.85;
+    }
+
+    .leaf-back-caption {
+      margin-top: 10px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: clamp(0.62rem, 1.1vw, 0.78rem);
+      color: rgba(148, 163, 184, 0.55);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    /* Page Flip Content */
+    .page-keyword {
+      font-family: "JetBrains Mono", monospace;
+      font-weight: 700;
+      font-size: clamp(1.35rem, 4vw, 2.5rem);
+      letter-spacing: -0.02em;
+      background: linear-gradient(90deg, #60A5FA, var(--py-yellow));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .page-snippet {
+      margin-top: 10px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: clamp(0.62rem, 1.25vw, 0.82rem);
+      color: #CBD5E1;
+      background: rgba(11, 18, 32, 0.72);
+      border: 1px solid rgba(55, 118, 171, 0.36);
+      padding: 6px 10px;
+      border-radius: 8px;
+      max-width: 94%;
+      word-break: break-word;
+    }
+
+    /* =========================================================================
+       MAIN PAGE LANDING LAYOUT (Revealed Automatically After Intro Ends)
+       ========================================================================= */
+    .main-page {
+      position: relative;
+      z-index: 10;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      opacity: 0;
+      transform: translateY(16px);
+      pointer-events: none;
+      transition: opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1), transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .main-page.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    .main-header {
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(11, 18, 32, 0.65);
+      backdrop-filter: blur(14px);
+      padding: 18px clamp(20px, 5vw, 48px);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .header-logo {
+      width: 30px;
+      height: 30px;
+      flex-shrink: 0;
+    }
+
+    .header-title {
+      font-size: clamp(1.1rem, 2vw, 1.35rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      background: linear-gradient(90deg, var(--text-white), var(--py-yellow));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .main-content {
+      flex: 1;
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: clamp(32px, 6vh, 68px) clamp(20px, 5vw, 40px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .welcome-section {
+      max-width: 680px;
+    }
+
+    .welcome-heading {
+      font-size: clamp(1.75rem, 4vw, 2.75rem);
+      font-weight: 800;
+      line-height: 1.15;
+      letter-spacing: -0.03em;
+      color: var(--text-white);
+    }
+
+    .welcome-heading span {
+      background: linear-gradient(90deg, #60A5FA, var(--py-yellow));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .welcome-copy {
+      margin-top: 14px;
+      font-size: clamp(0.95rem, 1.6vw, 1.08rem);
+      line-height: 1.65;
+      color: var(--text-muted);
+    }
+
+    /* 4 Rounded Glass Cards */
+    .cards-grid {
+      margin-top: clamp(28px, 4.5vh, 44px);
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 20px;
+    }
+
+    .glass-card {
+      position: relative;
+      border-radius: 18px;
+      padding: 24px;
+      background: linear-gradient(160deg, rgba(25, 36, 66, 0.56), rgba(15, 23, 42, 0.74));
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                  border-color 0.28s ease,
+                  box-shadow 0.28s ease;
+    }
+
+    .glass-card:hover {
+      transform: translateY(-6px);
+      border-color: rgba(255, 212, 59, 0.45);
+      box-shadow: 0 26px 52px rgba(0, 0, 0, 0.5), 0 0 24px rgba(55, 118, 171, 0.22);
+    }
+
+    .card-code {
+      display: inline-block;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--py-yellow);
+      margin-bottom: 12px;
+    }
+
+    .card-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--text-white);
+    }
+
+    .card-desc {
+      margin-top: 8px;
+      font-size: 0.9rem;
+      line-height: 1.55;
+      color: var(--text-muted);
+    }
+
+    .main-footer {
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 20px clamp(20px, 5vw, 48px);
+      text-align: center;
+      font-size: 0.85rem;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    /* Respect Reduced Motion: Skip flips & transition after 1s title display */
+    @media (prefers-reduced-motion: reduce) {
+      .ambient-bg, .star, .float-symbol, .cursor, .leaf, .light-flare, .book {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="intro-active">
+  <!-- Ambient Navy-Indigo Background, Starfield & Floating Python Symbols -->
+  <div class="ambient-bg" aria-hidden="true"></div>
+  <div id="ambientParticles" class="ambient-particles" aria-hidden="true"></div>
+
+  <!-- Light Flare Transition Layer -->
+  <div id="lightFlare" class="light-flare" aria-hidden="true"></div>
+
+  <!-- Full-Viewport Animated Intro Stage (No Buttons) -->
+  <section id="introStage" class="intro-stage" aria-label="Welcome to Python World">
+    <div id="book" class="book">
+      <div class="book-shadow" aria-hidden="true"></div>
+      <div class="book-spine" aria-hidden="true"></div>
+      <div class="page-stack-edge" aria-hidden="true"></div>
+
+      <!-- Final Settled Right Page (Uncovered when all pages flip left over the spine) -->
+      <div class="final-right-page">
+        <div class="title-wrap">
+          <h1 id="typewriterTitle" class="hero-title" aria-label="Welcome to Python World"></h1>
+          <span class="cursor" aria-hidden="true"></span>
+        </div>
+        <p class="intro-subtitle">Made by IT Ops</p>
+        <div class="loading-track" aria-hidden="true">
+          <div id="loadingFill" class="loading-fill"></div>
+        </div>
+      </div>
+
+      <!-- Cover & Flipping Pages Injected by JavaScript -->
+    </div>
+  </section>
+
+  <!-- Main Content (Fades In Automatically After Entry) -->
+  <div id="mainPage" class="main-page">
+    <header class="main-header">
+      <svg class="header-logo" viewBox="0 0 64 64" aria-hidden="true">
+        <path fill="#3776AB" d="M31.8 8C20 8 20.5 14 20.5 14v7H33v3H16c-5.5 0-8 4.5-8 10.5S10.5 44 16 44h4v-6c0-5 4-9 9.5-9H41c4 0 6.5-3 6.5-7v-8c0-4.5-6.5-6-15.7-6Zm-5.3 4.5a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6Z"/>
+        <path fill="#FFD43B" d="M32.2 56C44 56 43.5 50 43.5 50v-7H31v-3h17c5.5 0 8-4.5 8-10.5S53.5 20 48 20h-4v6c0 5-4 9-9.5 9H23c-4 0-6.5 3-6.5 7v8c0 4.5 6.5 6 15.7 6Zm5.3-4.5a2.3 2.3 0 1 1 0-4.6 2.3 2.3 0 0 1 0 4.6Z"/>
+      </svg>
+      <span class="header-title">Python World</span>
+    </header>
+
+    <main class="main-content">
+      <section class="welcome-section">
+        <h2 class="welcome-heading">
+          Welcome to <span>Python World</span>
+        </h2>
+        <p class="welcome-copy">
+          Explore core programming concepts, data pipelines, automation workflows, and database integrations in one unified learning space.
+        </p>
+      </section>
+
+      <section class="cards-grid" aria-label="Core Python Tracks">
+        <article class="glass-card">
+          <span class="card-code">01 · def &amp; class</span>
+          <h3 class="card-title">Basics</h3>
+          <p class="card-desc">Variables, loops, functions, object-oriented design, and clean Python syntax from the ground up.</p>
+        </article>
+
+        <article class="glass-card">
+          <span class="card-code">02 · import pandas as pd</span>
+          <h3 class="card-title">Data &amp; Pandas</h3>
+          <p class="card-desc">Tabular transformations, filtering, grouping, cleaning missing values, and analytical reporting.</p>
+        </article>
+
+        <article class="glass-card">
+          <span class="card-code">03 · automate()</span>
+          <h3 class="card-title">Automation</h3>
+          <p class="card-desc">Streamline Excel workbooks, scheduled scripts, file pipelines, and repeatable IT operations tasks.</p>
+        </article>
+
+        <article class="glass-card">
+          <span class="card-code">04 · pyodbc.connect()</span>
+          <h3 class="card-title">Database Connectivity</h3>
+          <p class="card-desc">Query SQL databases safely, load result sets into DataFrames, and manage transactional connections.</p>
+        </article>
+      </section>
+    </main>
+
+    <footer class="main-footer">
+      Made by IT Ops
+    </footer>
+  </div>
+
+  <script>
+    /* =========================================================================
+       CONFIGURATION & PAGE DATA
+       ========================================================================= */
+    const FINAL_TITLE = "Welcome to Python World";
+
+    const PAGE_CONTENT = [
+      { keyword: "import",     snippet: "import pandas as pd" },
+      { keyword: "def",        snippet: "def run_pipeline():" },
+      { keyword: "print()",    snippet: 'print("Python World")' },
+      { keyword: "for",        snippet: "for item in tasks:" },
+      { keyword: "class",      snippet: "class Engine(Base):" },
+      { keyword: "🐍",         snippet: "python main.py" },
+      { keyword: "AI",         snippet: "model.predict(data)" },
+      { keyword: "Data",       snippet: "df.groupby('region')" },
+      { keyword: "Automation", snippet: "build_excel_report()" },
+      { keyword: "SQL",        snippet: "cursor.execute(sql)" },
+      { keyword: "API",        snippet: "@app.route('/tasks')" },
+      { keyword: ">>>",        snippet: "Initializing..." },
+    ];
+
+    const PYTHON_SVG = `
+      <svg class="cover-logo" viewBox="0 0 64 64" aria-hidden="true">
+        <path fill="#3776AB" d="M31.8 8C20 8 20.5 14 20.5 14v7H33v3H16c-5.5 0-8 4.5-8 10.5S10.5 44 16 44h4v-6c0-5 4-9 9.5-9H41c4 0 6.5-3 6.5-7v-8c0-4.5-6.5-6-15.7-6Zm-5.3 4.5a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6Z"/>
+        <path fill="#FFD43B" d="M32.2 56C44 56 43.5 50 43.5 50v-7H31v-3h17c5.5 0 8-4.5 8-10.5S53.5 20 48 20h-4v6c0 5-4 9-9.5 9H23c-4 0-6.5 3-6.5 7v8c0 4.5 6.5 6 15.7 6Zm5.3-4.5a2.3 2.3 0 1 1 0-4.6 2.3 2.3 0 0 1 0 4.6Z"/>
+      </svg>
+    `;
+
+    const ambientParticles = document.getElementById("ambientParticles");
+    const introStage = document.getElementById("introStage");
+    const book = document.getElementById("book");
+    const typewriterTitle = document.getElementById("typewriterTitle");
+    const loadingFill = document.getElementById("loadingFill");
+    const lightFlare = document.getElementById("lightFlare");
+    const mainPage = document.getElementById("mainPage");
+
+    const styles = getComputedStyle(document.documentElement);
+    const PAGE_COUNT = parseInt(styles.getPropertyValue("--page-count"), 10) || 12;
+    const FLIP_DURATION_MS = parseInt(styles.getPropertyValue("--flip-duration"), 10) || 220;
+    const AUTO_ENTER_DELAY_MS = parseInt(styles.getPropertyValue("--auto-enter-delay"), 10) || 6100;
+
+    /* Populate subtle starfield & drifting Python symbols */
+    function buildAmbientParticles() {
+      for (let i = 0; i < 40; i++) {
+        const star = document.createElement("span");
+        star.className = "star";
+        const size = (1 + (i % 3) * 0.7).toFixed(1);
+        star.style.width = `${size}px`;
+        star.style.height = `${size}px`;
+        star.style.left = `${(i * 17.3) % 98}%`;
+        star.style.top = `${(i * 23.7) % 96}%`;
+        star.style.animationDelay = `${((i * 0.37) % 4).toFixed(2)}s`;
+        ambientParticles.appendChild(star);
+      }
+
+      const symbols = ["{}", "()", "def", "import", ">>>", "[]", "class", "for"];
+      for (let i = 0; i < 14; i++) {
+        const sym = document.createElement("span");
+        sym.className = "float-symbol";
+        sym.textContent = symbols[i % symbols.length];
+        sym.style.left = `${5 + ((i * 6.9) % 90)}%`;
+        sym.style.animationDuration = `${11 + (i % 5) * 2}s`;
+        sym.style.animationDelay = `${-(i * 1.3)}s`;
+        ambientParticles.appendChild(sym);
+      }
+    }
+
+    /* Typewriter effect for "Welcome to Python World" */
+    function runTypewriter() {
+      let index = 0;
+      function nextChar() {
+        index++;
+        typewriterTitle.textContent = FINAL_TITLE.slice(0, index);
+        if (index < FINAL_TITLE.length) {
+          setTimeout(nextChar, 42);
+        }
+      }
+      nextChar();
+    }
+
+    /* Transition automatically into Main Page with zoom + light flare */
+    let hasEntered = false;
+    function enterMainPage() {
+      if (hasEntered) return;
+      hasEntered = true;
+      introStage.classList.add("is-hidden");
+      document.body.classList.remove("intro-active");
+      mainPage.classList.add("is-visible");
+    }
+
+    function triggerAutomaticEntry() {
+      lightFlare.classList.add("is-flaring");
+      book.classList.add("is-entering");
+      book.addEventListener("animationend", (e) => {
+        if (e.animationName === "bookZoomEnter") {
+          enterMainPage();
+        }
+      }, { once: true });
+      // Fallback safeguard
+      setTimeout(enterMainPage, 740);
+    }
+
+    /* Build Cover + Flipping Pages and Stagger via animation-delay */
+    function runBookIntro() {
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      if (reducedMotion) {
+        book.classList.add("is-open");
+        introStage.classList.add("is-revealed");
+        typewriterTitle.textContent = FINAL_TITLE;
+        loadingFill.style.transform = "scaleX(1)";
+        setTimeout(enterMainPage, 1000);
+        return;
+      }
+
+      const introHoldMs = 800; // 0-0.8s closed book with cover logo
+      const totalLeaves = PAGE_COUNT + 1; // Index 0 = Front Cover, 1..PAGE_COUNT = Pages
+      let currentDelay = introHoldMs;
+
+      const leafSchedule = [];
+
+      for (let i = 0; i < totalLeaves; i++) {
+        const leaf = document.createElement("div");
+        const isCover = i === 0;
+        leaf.className = isCover ? "leaf leaf-cover" : "leaf";
+
+        const zDepth = ((totalLeaves - i) * 1.2).toFixed(1);
+        leaf.style.setProperty("--z-depth", `${zDepth}px`);
+        leaf.style.zIndex = String(totalLeaves - i + 5);
+
+        // Non-linear cascade pacing: gentle start -> rapid middle -> eased final page
+        let duration = FLIP_DURATION_MS;
+        let step = FLIP_DURATION_MS;
+
+        if (isCover) {
+          duration = Math.round(FLIP_DURATION_MS * 1.45);
+          step = Math.round(FLIP_DURATION_MS * 0.95);
+        } else {
+          const pageIndex = i - 1;
+          const progress = pageIndex / Math.max(1, PAGE_COUNT - 1);
+          const speedFactor = progress < 0.18 ? 1.12 : progress > 0.82 ? 1.32 : 0.72;
+          if (i === totalLeaves - 1) {
+            duration = Math.round(FLIP_DURATION_MS * 1.4);
+          }
+          step = Math.round(FLIP_DURATION_MS * speedFactor);
+        }
+
+        leaf.style.setProperty("--leaf-dur", `${duration}ms`);
+        leaf.style.animationDuration = `${duration}ms`;
+        leaf.style.animationDelay = `${currentDelay}ms`;
+
+        if (isCover) {
+          leaf.innerHTML = `
+            <div class="leaf-face leaf-front">
+              ${PYTHON_SVG}
+              <span class="cover-label">Python World</span>
+              <div class="leaf-shade"></div>
+            </div>
+            <div class="leaf-face leaf-back">
+              <div class="leaf-back-watermark">${PYTHON_SVG}</div>
+              <span class="leaf-back-caption">IT Ops Edition</span>
+            </div>
+          `;
+        } else {
+          const item = PAGE_CONTENT[(i - 1) % PAGE_CONTENT.length];
+          leaf.innerHTML = `
+            <div class="leaf-face leaf-front">
+              <div class="page-keyword">${item.keyword}</div>
+              <div class="page-snippet">${item.snippet}</div>
+              <div class="leaf-shade"></div>
+            </div>
+            <div class="leaf-face leaf-back">
+              <div class="leaf-back-watermark">${PYTHON_SVG}</div>
+              <span class="leaf-back-caption">Python World</span>
+            </div>
+          `;
+        }
+
+        book.appendChild(leaf);
+        leafSchedule.push({ leaf, index: i, delay: currentDelay, duration });
+        currentDelay += step;
+      }
+
+      // Open book posture + trigger staggered CSS animation-delay cascade
+      requestAnimationFrame(() => {
+        setTimeout(() => book.classList.add("is-open"), introHoldMs);
+
+        leafSchedule.forEach(({ leaf, index, delay, duration }) => {
+          leaf.classList.add("is-flipping");
+          // Drop flipped leaf behind subsequent pages on left side halfway through turn
+          setTimeout(() => {
+            leaf.style.zIndex = String(index + 1);
+          }, delay + duration * 0.55);
+        });
+      });
+
+      const lastLeaf = leafSchedule[leafSchedule.length - 1];
+      const revealTimeMs = lastLeaf.delay + lastLeaf.duration;
+      const enterAtMs = Math.max(AUTO_ENTER_DELAY_MS, revealTimeMs + 1400);
+      const loadingDurMs = Math.max(900, enterAtMs - revealTimeMs - 250);
+
+      // Reveal title + typewriter + thin loading line
+      setTimeout(() => {
+        introStage.classList.add("is-revealed");
+        runTypewriter();
+        loadingFill.style.transition = `transform ${loadingDurMs}ms cubic-bezier(0.25, 0.8, 0.25, 1) 350ms`;
+        requestAnimationFrame(() => {
+          loadingFill.style.transform = "scaleX(1)";
+        });
+      }, revealTimeMs);
+
+      // Automatic entry transition into main page
+      setTimeout(triggerAutomaticEntry, enterAtMs);
+    }
+
+    buildAmbientParticles();
+    runBookIntro();
+  </script>
+</body>
+</html>

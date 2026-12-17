@@ -1,0 +1,6 @@
+{
+  "name": "Python World",
+  "description": "Interactive Python learning platform with animated workflows, architecture explorer, REST API simulator, and hands-on curriculum created by IT Ops.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
