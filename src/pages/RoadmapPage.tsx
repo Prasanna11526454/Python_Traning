@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowRight,
@@ -83,8 +83,19 @@ const PHASES = [
 
 export function RoadmapPage() {
   const { getModuleProgress } = useLearning();
-  const [selectedModuleId, setSelectedModuleId] = useState<string>('module-1');
-  const [selectedLessonId, setSelectedLessonId] = useState<string>('m1-control-flow');
+  const [searchParams] = useSearchParams();
+  const initialModule = useMemo(() => {
+    const reqMod = searchParams.get('module');
+    return MODULES.find((m) => m.id === reqMod)?.id ?? 'module-1';
+  }, [searchParams]);
+  const initialLesson = useMemo(() => {
+    const mod = MODULES.find((m) => m.id === initialModule) ?? MODULES[1];
+    const reqLesson = searchParams.get('lesson');
+    return mod.lessons.find((l) => l.id === reqLesson)?.id ?? mod.lessons[0]?.id ?? 'm1-control-flow';
+  }, [searchParams, initialModule]);
+
+  const [selectedModuleId, setSelectedModuleId] = useState<string>(initialModule);
+  const [selectedLessonId, setSelectedLessonId] = useState<string>(initialLesson);
   const [showCurriculumPath, setShowCurriculumPath] = useState(false);
 
   const activeModule = useMemo(

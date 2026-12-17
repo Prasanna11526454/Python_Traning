@@ -10,6 +10,7 @@ import {
   Download,
   Eraser,
   FileCode2,
+  Lightbulb,
   Moon,
   Play,
   RotateCcw,
@@ -29,6 +30,7 @@ import {
   LiveTraceResult,
   tracePythonCodeLocally,
 } from '@/src/utils/livePythonTracer';
+import { getBeginnerErrorTip } from '@/src/utils/pythonHelpers';
 import { LiveExecutionFlowPanel, LiveFlowSpeed } from '@/src/components/LiveExecutionFlowPanel';
 
 interface StarterTemplate {
@@ -810,6 +812,32 @@ export function CodeEditorPage() {
                   {execResult?.status === 'error' ? 'traceback captured' : 'no errors'}
                 </span>
               </div>
+
+              {execResult?.status === 'error' && execResult.stderr && (() => {
+                const tip = getBeginnerErrorTip(execResult.stderr);
+                if (!tip) return null;
+                return (
+                  <div
+                    className={`mt-3 rounded-xl border p-3 ${
+                      isDarkCode
+                        ? 'border-amber-500/35 bg-amber-950/40 text-amber-100'
+                        : 'border-amber-200 bg-white text-slate-800'
+                    }`}
+                  >
+                    <div
+                      className={`flex items-center gap-1.5 text-xs font-bold ${
+                        isDarkCode ? 'text-amber-300' : 'text-amber-700'
+                      }`}
+                    >
+                      <Lightbulb className="h-3.5 w-3.5 shrink-0" />
+                      <span>{tip.title}</span>
+                    </div>
+                    <p className={`mt-1 text-xs leading-relaxed ${isDarkCode ? 'text-amber-100/90' : 'text-slate-700'}`}>
+                      {tip.tip}
+                    </p>
+                  </div>
+                );
+              })()}
 
               <pre
                 className={`mt-3 max-h-40 min-h-[56px] overflow-y-auto whitespace-pre-wrap rounded-xl border p-3 font-mono text-xs leading-relaxed ${

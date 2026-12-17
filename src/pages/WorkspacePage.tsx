@@ -12,6 +12,7 @@ import {
   FlaskConical,
   Menu,
   PanelLeftClose,
+  PanelLeftOpen,
   X,
 } from 'lucide-react';
 import { getLessonById, MODULES } from '@/src/data/modules';
@@ -21,7 +22,7 @@ import { useLearning } from '@/src/context/LearningContext';
 import { ArchitectureCanvas } from '@/src/components/ArchitectureCanvas';
 import { ExecutionTimeline, TimelineSpeed } from '@/src/components/ExecutionTimeline';
 import { CodeExplorer } from '@/src/components/CodeExplorer';
-import { LessonContentPanel } from '@/src/components/LessonContentPanel';
+import { LessonContentPanel, LessonStage } from '@/src/components/LessonContentPanel';
 import { ModuleSandbox } from '@/src/components/ModuleSandbox';
 import { inferPythonType } from '@/src/utils/executionTracer';
 
@@ -58,6 +59,9 @@ export function WorkspacePage() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [playSpeed, setPlaySpeed] = useState<TimelineSpeed>(1);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [desktopLessonsOpen, setDesktopLessonsOpen] = useState(true);
+  const [lessonStage, setLessonStage] = useState<LessonStage>('overview');
+  const [scrollAllSections, setScrollAllSections] = useState(false);
 
   const prevStepVarsRef = useRef<Record<string, string>>({});
   const [prevVarMap, setPrevVarMap] = useState<Record<string, string>>({});
@@ -77,6 +81,7 @@ export function WorkspacePage() {
       setActiveStepIndex(0);
       setSelectedLine(null);
       setIsPlaying(false);
+      setLessonStage('overview');
       prevStepVarsRef.current = {};
       setChangedVarKeys([]);
       recordLessonVisit(module.id, lesson.id, lesson.title, module.title);
@@ -170,10 +175,18 @@ export function WorkspacePage() {
     setSearchParams({ mode: nextMode }, { replace: true });
   };
 
+  const isViewportFittedLearn = mode === 'learn' && !scrollAllSections;
+
   return (
-    <div className="flex min-h-[calc(100vh-4rem)] flex-col">
+    <div
+      className={`flex flex-col ${
+        isViewportFittedLearn
+          ? 'min-h-[calc(100vh-4rem)] lg:h-[calc(100vh-4rem)] lg:overflow-hidden'
+          : 'min-h-[calc(100vh-4rem)]'
+      }`}
+    >
       {/* Top Workspace Bar */}
-      <div className="border-b border-slate-200 bg-white/85 px-4 py-3 backdrop-blur-md sm:px-6">
+      <div className="shrink-0 border-b border-slate-200 bg-white/90 px-4 py-2.5 backdrop-blur-md sm:px-6">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <button
@@ -198,14 +211,34 @@ export function WorkspacePage() {
             </h1>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
+            {(mode === 'code' || mode === 'learn') && (
+              <button
+                type="button"
+                onClick={() => setDesktopLessonsOpen((v) => !v)}
+                className="hidden items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 transition-colors hover:border-blue-300 hover:text-blue-600 lg:inline-flex"
+                title={desktopLessonsOpen ? 'Hide module lessons list' : 'Show module lessons list'}
+              >
+                {desktopLessonsOpen ? (
+                  <>
+                    <PanelLeftClose className="h-3.5 w-3.5 text-slate-500" />
+                    <span>Wide View</span>
+                  </>
+                ) : (
+                  <>
+                    <PanelLeftOpen className="h-3.5 w-3.5 text-blue-600" />
+                    <span>Show Lessons</span>
+                  </>
+                )}
+              </button>
+            )}
             <span className="hidden truncate font-mono text-[11px] font-medium text-blue-600 sm:inline">
               {lesson.sourceFile}
             </span>
             <button
               type="button"
               onClick={() => toggleLessonComplete(lesson.id)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
                 progress.completedLessonIds.includes(lesson.id)
                   ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
                   : 'border-slate-200 bg-white text-slate-700 hover:border-blue-400 hover:text-blue-600'
@@ -220,11 +253,20 @@ export function WorkspacePage() {
         </div>
       </div>
 
-      {/* Three-Panel Main Body */}
-      <div className="mx-auto flex w-full max-w-[1440px] flex-1 gap-4 px-4 py-4 sm:px-6">
+      {/* Main Workspace Body */}
+      <div
+        className={`mx-auto flex w-full max-w-[1440px] flex-1 gap-4 px-4 py-4 sm:px-6 ${
+          isViewportFittedLearn ? 'lg:min-h-0' : ''
+        }`}
+      >
         {/* LEFT PANEL: Current Module Lessons */}
-        <aside className="hidden w-64 shrink-0 flex-col gap-3 lg:flex">
-          <div className="gemini-card rounded-2xl p-4">
+        {((mode !== 'code' && mode !== 'learn') || desktopLessonsOpen) && (
+          <aside
+            className={`hidden w-60 shrink-0 flex-col gap-3 lg:flex ${
+              isViewportFittedLearn ? 'lg:min-h-0 lg:overflow-y-auto' : ''
+            }`}
+          >
+            <div className="gemini-card rounded-2xl p-4">
             <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-blue-600">
               Module {String(module.number).padStart(2, '0')} Lessons
             </div>
@@ -259,7 +301,8 @@ export function WorkspacePage() {
               })}
             </div>
           </div>
-        </aside>
+          </aside>
+        )}
 
         {/* Animated Mobile Lesson Drawer */}
         <AnimatePresence>
@@ -318,8 +361,12 @@ export function WorkspacePage() {
         </AnimatePresence>
 
         {/* CENTER PANEL: Workspace Canvas & Mode Switcher */}
-        <main className="min-w-0 flex-1 space-y-4">
-          <div className="gemini-card flex flex-wrap items-center gap-1.5 rounded-2xl p-1.5">
+        <main
+          className={`flex min-w-0 flex-1 flex-col gap-3.5 ${
+            isViewportFittedLearn ? 'lg:min-h-0' : ''
+          }`}
+        >
+          <div className="gemini-card flex shrink-0 flex-wrap items-center gap-1.5 rounded-2xl p-1.5">
             {availableModes.map((m) => {
               const Icon = m.icon;
               const active = mode === m.id;
@@ -352,10 +399,11 @@ export function WorkspacePage() {
           <AnimatePresence mode="wait">
             <motion.div
               key={`${lesson.id}-${mode}`}
-              initial={{ opacity: 0, y: 12 }}
+              initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+              className={isViewportFittedLearn ? 'flex min-h-0 flex-1 flex-col' : ''}
             >
               {mode === 'learn' && (
                 <LessonContentPanel
@@ -364,6 +412,36 @@ export function WorkspacePage() {
                   nextLesson={nextLesson}
                   nextModule={nextModule}
                   onSwitchMode={switchMode}
+                  activeStage={lessonStage}
+                  onChangeStage={setLessonStage}
+                  scrollAll={scrollAllSections}
+                  onToggleScrollAll={() => setScrollAllSections((v) => !v)}
+                  steps={steps}
+                  activeStepIndex={activeStepIndex}
+                  onChangeStepIndex={(idx) => {
+                    setIsPlaying(false);
+                    setSelectedLine(null);
+                    setActiveStepIndex(idx);
+                  }}
+                  isPlaying={isPlaying}
+                  onTogglePlay={() => {
+                    if (!isPlaying && activeStepIndex >= steps.length - 1) {
+                      setActiveStepIndex(0);
+                    }
+                    setSelectedLine(null);
+                    setIsPlaying((p) => !p);
+                  }}
+                  playSpeed={playSpeed}
+                  onChangeSpeed={setPlaySpeed}
+                  selectedLine={selectedLine}
+                  onSelectLine={(ln) => {
+                    setIsPlaying(false);
+                    setSelectedLine(ln);
+                    const matchingStep = steps.findIndex((s) => s.codeLines.includes(ln));
+                    if (matchingStep >= 0) setActiveStepIndex(matchingStep);
+                  }}
+                  prevVarMap={prevVarMap}
+                  changedVarKeys={changedVarKeys}
                 />
               )}
 
@@ -407,8 +485,8 @@ export function WorkspacePage() {
             </motion.div>
           </AnimatePresence>
 
-          {/* Compact Step State Card on screens < xl */}
-          {activeStep && (
+          {/* Compact Step State Card on screens < xl (only in architecture/sandbox modes) */}
+          {activeStep && mode !== 'code' && mode !== 'learn' && (
             <div className="gemini-card rounded-2xl p-4 xl:hidden">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-blue-600">
@@ -434,8 +512,9 @@ export function WorkspacePage() {
           )}
         </main>
 
-        {/* RIGHT PANEL: Synchronized Step Explanation & Live State */}
-        <aside className="hidden w-80 shrink-0 flex-col gap-3 xl:flex">
+        {/* RIGHT PANEL: Synchronized Step Explanation & Live State (for architecture/sandbox modes) */}
+        {mode !== 'code' && mode !== 'learn' && (
+          <aside className="hidden w-80 shrink-0 flex-col gap-3 xl:flex">
           <div className="gemini-card rounded-2xl p-4">
             <div className="flex items-center justify-between">
               <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-blue-600 tabular-nums">
@@ -611,44 +690,47 @@ export function WorkspacePage() {
               </Link>
             )}
           </div>
-        </aside>
+          </aside>
+        )}
       </div>
 
-      {/* Synchronized Bottom Execution Timeline */}
-      <ExecutionTimeline
-        steps={steps}
-        activeStepIndex={activeStepIndex}
-        isPlaying={isPlaying}
-        speed={playSpeed}
-        onChangeSpeed={setPlaySpeed}
-        onSelectStep={(idx) => {
-          setIsPlaying(false);
-          setSelectedLine(null);
-          setActiveStepIndex(idx);
-        }}
-        onTogglePlay={() => {
-          if (!isPlaying && activeStepIndex >= steps.length - 1) {
+      {/* Synchronized Bottom Execution Timeline (only in architecture & sandbox modes) */}
+      {mode !== 'code' && mode !== 'learn' && (
+        <ExecutionTimeline
+          steps={steps}
+          activeStepIndex={activeStepIndex}
+          isPlaying={isPlaying}
+          speed={playSpeed}
+          onChangeSpeed={setPlaySpeed}
+          onSelectStep={(idx) => {
+            setIsPlaying(false);
+            setSelectedLine(null);
+            setActiveStepIndex(idx);
+          }}
+          onTogglePlay={() => {
+            if (!isPlaying && activeStepIndex >= steps.length - 1) {
+              setActiveStepIndex(0);
+            }
+            setSelectedLine(null);
+            setIsPlaying((p) => !p);
+          }}
+          onPrev={() => {
+            setIsPlaying(false);
+            setSelectedLine(null);
+            setActiveStepIndex((p) => Math.max(0, p - 1));
+          }}
+          onNext={() => {
+            setIsPlaying(false);
+            setSelectedLine(null);
+            setActiveStepIndex((p) => Math.min(steps.length - 1, p + 1));
+          }}
+          onReplay={() => {
+            setSelectedLine(null);
             setActiveStepIndex(0);
-          }
-          setSelectedLine(null);
-          setIsPlaying((p) => !p);
-        }}
-        onPrev={() => {
-          setIsPlaying(false);
-          setSelectedLine(null);
-          setActiveStepIndex((p) => Math.max(0, p - 1));
-        }}
-        onNext={() => {
-          setIsPlaying(false);
-          setSelectedLine(null);
-          setActiveStepIndex((p) => Math.min(steps.length - 1, p + 1));
-        }}
-        onReplay={() => {
-          setSelectedLine(null);
-          setActiveStepIndex(0);
-          setIsPlaying(true);
-        }}
-      />
+            setIsPlaying(true);
+          }}
+        />
+      )}
     </div>
   );
 }
